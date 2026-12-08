@@ -16,6 +16,7 @@ import json
 import pickle
 from predict import NextWordPredictor
 from corpus_matcher import CorpusMatcher
+from sentiment import SentimentAnalyzer
 
 
 # ==================== PAGE CONFIGURATION ====================
@@ -368,7 +369,7 @@ def sidebar_navigation():
         st.markdown("## Navigation")
         page = st.radio(
             "Choose a page:",
-            ["🏠 Home", "🧪 LSTM Model Lab", "📊 Model Info"],
+            ["🏠 Home", "🧪 LSTM Model Lab", "💬 Sentiment Analysis", "📊 Model Info"],
             label_visibility="collapsed"
         )
         
@@ -714,6 +715,133 @@ def show_model_info():
     """, unsafe_allow_html=True)
 
 
+# ==================== SENTIMENT ANALYSIS PAGE ====================
+def show_sentiment_page():
+    """Sentiment Analysis page."""
+
+    st.markdown("""
+    <div style='text-align: center; padding: 1.5rem 0 2rem 0;'>
+        <h1 style='color: #20324A;'>💬 Sentiment Analysis</h1>
+        <p style='font-size: 1.1rem; color: #5F6B73;'>
+            Find out if your sentence is Positive, Negative, or Neutral
+        </p>
+    </div>
+    """, unsafe_allow_html=True)
+
+    analyzer = SentimentAnalyzer()
+
+    input_text = st.text_area(
+        "Enter your sentence:",
+        height=120,
+        placeholder="Example: Machine learning is an amazing and powerful tool for data science."
+    )
+
+    analyze_button = st.button("🔍 Analyze Sentiment", use_container_width=True)
+
+    with st.expander("💡 Try these examples"):
+        st.markdown("""
+        - `Machine learning is an amazing and powerful tool.`
+        - `The model gives incorrect and unreliable results.`
+        - `Neural networks process sequential data.`
+        - `Deep learning has revolutionized artificial intelligence.`
+        - `Overfitting is a serious problem in model training.`
+        """)
+
+    if analyze_button:
+        if not input_text.strip():
+            st.warning("⚠️ Please enter a sentence first!")
+        else:
+            result = analyzer.analyze(input_text)
+
+            # Pick color and emoji based on sentiment
+            sentiment = result["sentiment"]
+            if sentiment == "Positive":
+                color = "#10B981"
+                bg    = "#D1FAE5"
+                emoji = "😊"
+            elif sentiment == "Negative":
+                color = "#EF4444"
+                bg    = "#FEE2E2"
+                emoji = "😞"
+            else:
+                color = "#F59E0B"
+                bg    = "#FEF3C7"
+                emoji = "😐"
+
+            # Main result card
+            st.markdown(f"""
+            <div style='background:{bg}; border:2px solid {color}; border-radius:12px;
+                        padding:2rem; text-align:center; margin:1.5rem 0;'>
+                <div style='font-size:3rem;'>{emoji}</div>
+                <div style='font-size:2rem; font-weight:700; color:{color};'>{sentiment}</div>
+                <div style='color:#5F6B73; font-size:1rem; margin-top:0.5rem;'>
+                    Sentiment Score: <strong style='color:{color};'>{result["score"]:+.3f}</strong>
+                    &nbsp;|&nbsp; Confidence: <strong style='color:{color};'>{result["confidence"]:.0f}%</strong>
+                </div>
+            </div>
+            """, unsafe_allow_html=True)
+
+            # Counts
+            col1, col2, col3 = st.columns(3)
+            with col1:
+                st.markdown(f"""
+                <div style='background:#D1FAE5; border-radius:8px; padding:1rem; text-align:center;'>
+                    <div style='font-size:1.8rem; font-weight:700; color:#065F46;'>{result["positive_count"]}</div>
+                    <div style='color:#065F46; font-size:0.9rem;'>Positive Words</div>
+                </div>
+                """, unsafe_allow_html=True)
+            with col2:
+                st.markdown(f"""
+                <div style='background:#FEE2E2; border-radius:8px; padding:1rem; text-align:center;'>
+                    <div style='font-size:1.8rem; font-weight:700; color:#991B1B;'>{result["negative_count"]}</div>
+                    <div style='color:#991B1B; font-size:0.9rem;'>Negative Words</div>
+                </div>
+                """, unsafe_allow_html=True)
+            with col3:
+                st.markdown(f"""
+                <div style='background:#DBEAFE; border-radius:8px; padding:1rem; text-align:center;'>
+                    <div style='font-size:1.8rem; font-weight:700; color:#1E3A8A;'>{result["total_sentiment_words"]}</div>
+                    <div style='color:#1E3A8A; font-size:0.9rem;'>Total Sentiment Words</div>
+                </div>
+                """, unsafe_allow_html=True)
+
+            st.markdown("<br>", unsafe_allow_html=True)
+
+            # Words found
+            if result["positive_words_found"]:
+                st.markdown("**✅ Positive words detected:**")
+                st.markdown(" &nbsp; ".join(
+                    [f"<span style='background:#D1FAE5;color:#065F46;padding:3px 10px;"
+                     f"border-radius:12px;font-weight:600;'>{w}</span>"
+                     for w in result["positive_words_found"]]
+                ), unsafe_allow_html=True)
+
+            if result["negative_words_found"]:
+                st.markdown("<br>**❌ Negative words detected:**", unsafe_allow_html=True)
+                st.markdown(" &nbsp; ".join(
+                    [f"<span style='background:#FEE2E2;color:#991B1B;padding:3px 10px;"
+                     f"border-radius:12px;font-weight:600;'>{w}</span>"
+                     for w in result["negative_words_found"]]
+                ), unsafe_allow_html=True)
+
+            if result["total_sentiment_words"] == 0:
+                st.info("ℹ️ No strong sentiment words found. The sentence appears neutral.")
+
+            # Score explanation
+            st.markdown("<br>", unsafe_allow_html=True)
+            st.markdown("""
+            <div style='background:#F7F7F2; border:1px solid #E1E5E8; border-radius:8px; padding:1rem;'>
+                <p style='color:#5F6B73; font-size:0.85rem; margin:0;'>
+                    <strong>How the score works:</strong>
+                    Score of <strong>+1.0</strong> = fully positive &nbsp;|&nbsp;
+                    <strong>0.0</strong> = neutral &nbsp;|&nbsp;
+                    <strong>-1.0</strong> = fully negative.
+                    Negation words like <em>"not"</em> automatically flip the sentiment of the following word.
+                </p>
+            </div>
+            """, unsafe_allow_html=True)
+
+
 # ==================== MAIN APPLICATION ====================
 def main():
     """Main application entry point."""
@@ -737,6 +865,9 @@ def main():
         else:
             st.error("Failed to load LSTM model")
     
+    elif page == "💬 Sentiment Analysis":
+        show_sentiment_page()
+
     elif page == "📊 Model Info":
         show_model_info()
 
